@@ -15,6 +15,24 @@ dataset/*
 dados_processados/*
 !dados_processados/.gitkeep
 
+# Modelos treinados
+modelos/*
+!modelos/.gitkeep
+
+# YOLO: dataset anotado, pesos pre-treinados e resultados de treino
+yolo/dataset/images/train/*
+!yolo/dataset/images/train/.gitkeep
+yolo/dataset/images/val/*
+!yolo/dataset/images/val/.gitkeep
+yolo/dataset/labels/train/*
+!yolo/dataset/labels/train/.gitkeep
+yolo/dataset/labels/val/*
+!yolo/dataset/labels/val/.gitkeep
+yolo/runs/
+yolo/*.pt
+yolo/dataset/labels/*.cache
+datasets/
+
 # Ambientes virtuais
 .venv/
 venv/

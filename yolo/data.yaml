@@ -1,0 +1,7 @@
+# Gerado por scripts/yolo_prepare_dataset.py -- rotulos de quadro-inteiro.
+# Reexecute o script apos mudar dataset/ ou rode a Parte 1 de novo antes.
+path: yolo/dataset
+train: images/train
+val: images/val
+names:
+  0: Plastic

@@ -4,6 +4,18 @@ Projeto de visao computacional para classificacao de tipos de plastico (PET, HDP
 
 ---
 
+## Sobre os dados neste repositorio
+
+As pastas `dataset/`, `dados_processados/`, `modelos/` e `yolo/dataset/{images,labels}/{train,val}`
+sao ignoradas pelo git (so os `.gitkeep` sao versionados). Ao clonar o repositorio essas pastas
+chegam vazias — veja o pre-requisito de cada parte abaixo antes de rodar.
+
+A Parte 3 (YOLOv8) nao treina de verdade ainda: `yolo/dataset/labels/` esta vazio, falta
+anotacao de bounding box. O script existe e roda, mas falha com `Dataset images not found`
+ate alguem anotar imagens. Isso e esperado, nao e bug.
+
+---
+
 ## Como os dados fluem pelo sistema
 
 ### O que acontece com a imagem
@@ -17,13 +29,7 @@ O que o worker faz com cada imagem:
 3. Divide os valores de cor por 255, jogando tudo para a faixa **0.0 a 1.0**
 4. Salva como array NumPy com shape `(224, 224, 3)` — altura, largura, canais RGB
 
-```
-Arquivo original         Depois do processamento
-┌─────────────────┐      ┌──────────────────────┐
-│  480 × 640 px   │ →→→  │   224 × 224 px       │
-│  RGB  0 – 255   │      │   float32  0.0 – 1.0 │
-└─────────────────┘      └──────────────────────┘
-```
+Arquivo original: 480×640 px, RGB 0-255. Depois do processamento: 224×224 px, float32 0.0-1.0.
 
 O `X.npy` e simplesmente 921 desses arrays empilhados: shape `(921, 224, 224, 3)`.
 
@@ -85,21 +91,33 @@ dataset/Plastic/Plastic_1.jpg
 
 ```text
 recifavela-plasticos/
-├── parte1_exploracao_preprocessamento.ipynb  <- Notebook de vetorizacao
+├── parte1_exploracao_preprocessamento.ipynb   <- Notebook de vetorizacao
+├── parte2_treinamento_modelos_classicos.ipynb <- Notebook de features + SVM/RF
 ├── worker/                                    <- Worker de ingestao
 │   ├── worker.py
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── docker-compose.yml                         <- Sobe MongoDB + InfluxDB + worker
-├── dados_processados/                         <- Vetores gerados (.npy)
+├── dados_processados/                         <- Vetores gerados (.npy) — vazio no clone
 │   ├── X.npy
 │   ├── y.npy
 │   └── inventario.csv
-├── dataset/                                   <- Imagens por classe
+├── dataset/                                   <- Imagens por classe — vazio no clone
 │   ├── PET/
 │   ├── HDPE/
 │   └── PP/
-└── requirements.txt                           <- Dependencias do notebook
+├── modelos/                                   <- Modelo classico treinado — vazio no clone
+│   └── classificador_classico.pkl
+├── yolo/                                      <- Deteccao YOLOv8, ver Parte 3
+│   ├── data.yaml
+│   ├── README.md
+│   └── dataset/images|labels/train|val/       <- vazio no clone, gerado pelo passo 1 da Parte 3
+├── scripts/
+│   ├── build_notebook_parte2.py               <- Regera o notebook da Parte 2
+│   ├── yolo_prepare_dataset.py                 <- Gera yolo/dataset/ a partir de dataset/
+│   ├── yolo_train.py
+│   └── yolo_infer.py
+└── requirements.txt                           <- Dependencias (notebooks + YOLO)
 ```
 
 ---
@@ -141,7 +159,119 @@ Ao final, a pasta `dados_processados/` vai conter:
 
 ---
 
-## Parte 2 — Ingestao com Docker
+## Parte 2 — Treinamento de Modelos Classicos (Notebook)
+
+Treina e compara dois modelos de ML classico em cima das imagens ja vetorizadas
+(`dados_processados/X.npy`): **SVM (RBF)** e **Random Forest**, sobre features
+manuais extraidas de cada imagem (HOG, LBP, histograma de cor).
+
+### Pre-requisito
+
+Ter rodado a **Parte 1** antes — precisa de `dados_processados/X.npy`, `y.npy` e
+`inventario.csv` existindo.
+
+### Instalacao
+
+```bash
+pip install -r requirements.txt
+```
+
+### Como rodar
+
+```bash
+jupyter notebook parte2_treinamento_modelos_classicos.ipynb
+```
+
+ou headless:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace parte2_treinamento_modelos_classicos.ipynb
+```
+
+Ao final:
+
+- Imprime metricas (acuracia, F1-macro, classification report) e matriz de confusao dos dois modelos
+- Salva o melhor em `modelos/classificador_classico.pkl`
+
+> **Nota:** o dataset atual (`dataset/Plastic/`) tem so 1 classe. `SVC` exige no minimo
+> 2 classes, entao com dataset de 1 classe o SVM cai automaticamente num
+> `DummyClassifier` placeholder (aviso impresso no notebook) so pra nao quebrar o
+> pipeline — nao e uma comparacao real ainda. Vira comparacao real assim que o
+> dataset tiver subpastas `PET/`, `HDPE/`, `PP/` (ver Parte 1).
+
+Para regenerar o notebook do zero (ex: apos editar o pipeline):
+
+```bash
+python scripts/build_notebook_parte2.py
+```
+
+---
+
+## Parte 3 — Deteccao com YOLOv8
+
+Pipeline de deteccao com bounding box — diferente das Partes 1 e 2, que classificam
+a imagem inteira, aqui o modelo localiza o objeto no frame (util pra camera da esteira).
+
+O dataset atual so tem rotulo por imagem inteira, sem anotacao manual de caixa. Por
+isso `scripts/yolo_prepare_dataset.py` gera automaticamente uma caixa cobrindo quase
+o frame todo pra cada imagem (rotulo fraco) — o suficiente pra rodar o pipeline
+completo de verdade agora, com pesos treinados de verdade. Nao serve pra localizar
+o objeto dentro do frame ainda; pra isso, troque os `.txt` gerados por anotacao manual
+real (Roboflow/LabelImg/CVAT) — o resto do pipeline nao muda.
+
+### Instalacao
+
+```bash
+pip install -r requirements.txt
+```
+
+### 1. Preparar o dataset
+
+```bash
+python scripts/yolo_prepare_dataset.py
+```
+
+Le `dataset/` + `dados_processados/inventario.csv`, copia as imagens e gera os
+rotulos (caixa de quadro-inteiro) em `yolo/dataset/images|labels/train|val/`, e
+atualiza `yolo/data.yaml` com as classes encontradas. Reexecute sempre que
+`dataset/` mudar.
+
+### 2. Treinar
+
+```bash
+python scripts/yolo_train.py
+```
+
+Pesos e metricas vao para `yolo/runs/deteccao_plastico/weights/best.pt`. Roda em
+CPU (mais lento) ou GPU se disponivel; `scripts/yolo_train.py` tem os hiperparametros
+(epochs, imgsz, batch) pra ajustar.
+
+### 3. Inferencia (imagem, video ou webcam)
+
+```bash
+python scripts/yolo_infer.py --source caminho/imagem.jpg
+python scripts/yolo_infer.py --source caminho/video.mp4
+python scripts/yolo_infer.py --source 0                    # webcam, indice 0 = primeira camera do sistema
+```
+
+`--source` aceita: caminho de arquivo (imagem/video) ou indice de webcam (`0`, `1`, ...
+o Windows/OpenCV numera as cameras conectadas, `0` normalmente e a padrao/embutida).
+Usa `yolo/runs/deteccao_plastico/weights/best.pt` por padrao (gerado no passo 2);
+para usar outro, `--pesos caminho/para/best.pt`.
+
+### Anotacao manual (opcional, pra deteccao localizada de verdade)
+
+O rotulo automatico do passo 1 so diz "objeto = frame inteiro". Pra localizar o
+objeto de verdade dentro do frame, anote bounding boxes com
+[Roboflow](https://roboflow.com), [LabelImg](https://github.com/HumanSignal/labelImg)
+ou [CVAT](https://www.cvat.ai), exportando formato YOLO: um `.txt` por imagem, uma
+linha por objeto, `<classe_id> <x_centro> <y_centro> <largura> <altura>` normalizado
+0-1. Substitua os `.txt` gerados em `yolo/dataset/labels/train|val/` pelos seus —
+o resto do pipeline (passos 2 e 3) nao muda.
+
+---
+
+## Parte 4 — Ingestao com Docker
 
 Aqui e onde o projeto comeca a ganhar forma de sistema real. Em vez de so processar imagens localmente, vamos gravar os dados em dois bancos:
 
