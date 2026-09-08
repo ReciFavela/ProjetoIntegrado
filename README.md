@@ -10,7 +10,7 @@ As pastas `dataset/`, `dados_processados/`, `modelos/` e `yolo/dataset/{images,l
 sao ignoradas pelo git (so os `.gitkeep` sao versionados). Ao clonar o repositorio essas pastas
 chegam vazias — veja o pre-requisito de cada parte abaixo antes de rodar.
 
-A Parte 3 (YOLOv8) nao treina de verdade ainda: `yolo/dataset/labels/` esta vazio, falta
+A Parte 4 (YOLOv8) nao treina de verdade ainda: `yolo/dataset/labels/` esta vazio, falta
 anotacao de bounding box. O script existe e roda, mas falha com `Dataset images not found`
 ate alguem anotar imagens. Isso e esperado, nao e bug.
 
@@ -93,6 +93,7 @@ dataset/Plastic/Plastic_1.jpg
 recifavela-plasticos/
 ├── parte1_exploracao_preprocessamento.ipynb   <- Notebook de vetorizacao
 ├── parte2_treinamento_modelos_classicos.ipynb <- Notebook de features + SVM/RF
+├── parte3_cnn_transfer_learning.ipynb         <- Notebook de CNN (ResNet50 fine-tuning)
 ├── worker/                                    <- Worker de ingestao
 │   ├── worker.py
 │   ├── Dockerfile
@@ -106,14 +107,16 @@ recifavela-plasticos/
 │   ├── PET/
 │   ├── HDPE/
 │   └── PP/
-├── modelos/                                   <- Modelo classico treinado — vazio no clone
-│   └── classificador_classico.pkl
-├── yolo/                                      <- Deteccao YOLOv8, ver Parte 3
+├── modelos/                                   <- Modelos treinados — vazio no clone
+│   ├── classificador_classico.pkl
+│   ├── cnn_plastic.pth
+│   ├── cnn_config.json
+│   └── training_history.png
+├── yolo/                                      <- Deteccao YOLOv8, ver Parte 4
 │   ├── data.yaml
 │   ├── README.md
-│   └── dataset/images|labels/train|val/       <- vazio no clone, gerado pelo passo 1 da Parte 3
+│   └── dataset/images|labels/train|val/       <- vazio no clone, gerado pelo passo 1 da Parte 4
 ├── scripts/
-│   ├── build_notebook_parte2.py               <- Regera o notebook da Parte 2
 │   ├── yolo_prepare_dataset.py                 <- Gera yolo/dataset/ a partir de dataset/
 │   ├── yolo_train.py
 │   └── yolo_infer.py
@@ -193,23 +196,44 @@ Ao final:
 - Imprime metricas (acuracia, F1-macro, classification report) e matriz de confusao dos dois modelos
 - Salva o melhor em `modelos/classificador_classico.pkl`
 
-> **Nota:** o dataset atual (`dataset/Plastic/`) tem so 1 classe. `SVC` exige no minimo
-> 2 classes, entao com dataset de 1 classe o SVM cai automaticamente num
-> `DummyClassifier` placeholder (aviso impresso no notebook) so pra nao quebrar o
-> pipeline — nao e uma comparacao real ainda. Vira comparacao real assim que o
-> dataset tiver subpastas `PET/`, `HDPE/`, `PP/` (ver Parte 1).
-
-Para regenerar o notebook do zero (ex: apos editar o pipeline):
-
-```bash
-python scripts/build_notebook_parte2.py
-```
+> **Nota:** o dataset ja tem subpastas `PET/`, `HDPE/`, `PP/` (imagens que estavam
+> em `dataset/Plastic/` foram reclassificadas). Com >=2 classes o SVM treina de
+> verdade (nao cai mais no `DummyClassifier` placeholder).
 
 ---
 
-## Parte 3 — Deteccao com YOLOv8
+## Parte 3 — CNN / Transfer Learning (Notebook)
 
-Pipeline de deteccao com bounding box — diferente das Partes 1 e 2, que classificam
+Complementa a Parte 2: fine-tuning de uma ResNet50 pre-treinada (ImageNet) nas
+imagens de `dataset/{HDPE,PET,PP}/` diretamente (nao depende de `dados_processados/`).
+Congela as 3 primeiras camadas da rede, treina `layer4` + head customizado (3 classes).
+
+### Pre-requisito
+
+Dataset com subpastas `HDPE/`, `PET/`, `PP/` populadas em `dataset/`.
+
+### Como rodar
+
+```bash
+jupyter notebook parte3_cnn_transfer_learning.ipynb
+```
+
+ou headless:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace parte3_cnn_transfer_learning.ipynb
+```
+
+Ao final:
+
+- Imprime metricas (acuracia, F1-macro, classification report) e matriz de confusao
+- Salva `modelos/cnn_plastic.pth`, `modelos/cnn_config.json` e `modelos/training_history.png`
+
+---
+
+## Parte 4 — Deteccao com YOLOv8
+
+Pipeline de deteccao com bounding box — diferente das Partes 1, 2 e 3, que classificam
 a imagem inteira, aqui o modelo localiza o objeto no frame (util pra camera da esteira).
 
 O dataset atual so tem rotulo por imagem inteira, sem anotacao manual de caixa. Por
@@ -271,7 +295,7 @@ o resto do pipeline (passos 2 e 3) nao muda.
 
 ---
 
-## Parte 4 — Ingestao com Docker
+## Parte 5 — Ingestao com Docker
 
 Aqui e onde o projeto comeca a ganhar forma de sistema real. Em vez de so processar imagens localmente, vamos gravar os dados em dois bancos:
 
