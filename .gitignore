@@ -18,6 +18,7 @@ dados_processados/*
 # Modelos treinados
 modelos/*
 !modelos/.gitkeep
+!modelos/*.png
 
 # YOLO: dataset anotado, pesos pre-treinados e resultados de treino
 yolo/dataset/images/train/*

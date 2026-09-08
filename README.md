@@ -4,6 +4,21 @@ Projeto de visao computacional para classificacao de tipos de plastico (PET, HDP
 
 ---
 
+## Visao geral das partes
+
+| Parte | Arquivo | O que faz |
+|---|---|---|
+| 1 | `parte1_exploracao_preprocessamento.ipynb` | Le `dataset/{PET,HDPE,PP}/`, redimensiona (224x224) e normaliza as imagens. Gera `dados_processados/{X.npy,y.npy,inventario.csv}` |
+| 2 | `parte2_treinamento_modelos_classicos.ipynb` | Extrai features manuais (HOG, LBP, histograma de cor) e treina SVM vs Random Forest |
+| 3 | `parte3_cnn_transfer_learning.ipynb` | Fine-tuning de ResNet50 (transfer learning) direto nas imagens — melhor resultado do projeto |
+| 4 | `yolo/` (scripts, sem notebook) | Deteccao com bounding box via YOLOv8 (localiza o objeto no frame, nao so classifica) |
+| 5 | `worker/` + `docker-compose.yml` | Ingestao das imagens processadas em MongoDB + InfluxDB |
+
+Partes 1 -> 2 e 1 -> 3 sao sequenciais (2 e 3 dependem dos dados da Parte 1). Parte 4
+usa o `dataset/` direto, nao depende de 1/2/3. Parte 5 e infraestrutura, independente.
+
+---
+
 ## Sobre os dados neste repositorio
 
 As pastas `dataset/`, `dados_processados/`, `modelos/` e `yolo/dataset/{images,labels}/{train,val}`
@@ -430,6 +445,29 @@ Para apagar os dados tambem (banco zerado):
 ```bash
 docker compose down -v
 ```
+
+---
+
+## Resultados Finais — Comparativo entre Modelos
+
+Tres abordagens treinadas no mesmo lote de 544 fotos (PET/HDPE/PP), mesmo
+split treino/teste (80/20, seed 42):
+
+| Modelo | Onde | F1-macro | Acuracia |
+|---|---|---|---|
+| Random Forest | Parte 2 | 0.663 | 0.68 |
+| SVM (RBF) | Parte 2 | 0.709 | 0.72 |
+| **CNN — ResNet50** | **Parte 3** | **0.949** | **0.94** |
+
+![Comparacao final entre os modelos](modelos/comparacao_final.png)
+
+A CNN (transfer learning com ResNet50 pre-treinada na ImageNet) supera os
+modelos classicos em toda classe, com o maior ganho justamente na classe
+com menos dados de treino (HDPE, 136 fotos) — o pre-treino compensa a
+escassez de exemplos.
+
+Analise completa (o que e SVM/RF/CNN/ResNet50, como cada um funciona, por
+que a CNN venceu, glossario de termos): ver **[`ESTUDO_MODELOS.md`](ESTUDO_MODELOS.md)**.
 
 ---
 
