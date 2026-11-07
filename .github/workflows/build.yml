@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r requirements-app.txt pytest onnx
+      - run: python -m pytest
+
+  executavel:
+    needs: testes
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, nome: windows }
+          - { os: ubuntu-22.04, nome: linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      # O modelo (~98 MB) não fica no git. Guarde classificador.onnx como asset do release "modelo-v1"
+      # (gerado por scripts/exportar_onnx.py) e baixe aqui.
+      - name: Baixar modelo
+        run: gh release download modelo-v1 --pattern classificador.onnx --dir modelos
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: pip install -r requirements-app.txt pyinstaller
+      - run: pyinstaller packaging/recifavela.spec --noconfirm
+      - name: Compactar
+        shell: bash
+        run: |
+          cd dist
+          if [ "${{ matrix.nome }}" = windows ]; then 7z a ../recifavela-analisar-windows.zip recifavela-analisar.exe
+          else zip ../recifavela-analisar-linux.zip recifavela-analisar; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.nome }}", path: "recifavela-analisar-*.zip" }
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with: { files: "recifavela-analisar-*.zip" }

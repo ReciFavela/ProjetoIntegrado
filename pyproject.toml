@@ -1,0 +1,18 @@
+[project]
+name = "recifavela"
+version = "1.0.0"
+description = "Classificação de plásticos (PET, HDPE, PP) em gravações de vídeo"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "Pillow>=10.0", "opencv-python-headless>=4.8", "onnxruntime>=1.17", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "onnx>=1.15"]
+
+[project.scripts]
+recifavela-analisar = "recifavela.analisar:main"
+
+[tool.setuptools]
+packages = ["recifavela"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,3 +1,5 @@
+# Infra opcional (bancos de dados). O programa de análise de vídeos NÃO precisa disto.
+# Uso: cd infra && cp ../.env.example ../.env && docker compose up -d
 services:
   mongodb:
     image: mongo:7
@@ -22,10 +24,10 @@ services:
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
       DOCKER_INFLUXDB_INIT_USERNAME: admin
-      DOCKER_INFLUXDB_INIT_PASSWORD: admin123
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:-troque-esta-senha}
       DOCKER_INFLUXDB_INIT_ORG: recifavela
       DOCKER_INFLUXDB_INIT_BUCKET: plasticos
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: recifavela-token-dev
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-troque-este-token}
     volumes:
       - influx_data:/var/lib/influxdb2
     healthcheck:
@@ -33,6 +35,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Opcional (veio do Grupo1): guarda as imagens originais. Console: http://localhost:9001
+  minio:
+    image: minio/minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-troque-esta-senha}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    profiles: ["com-minio"]   # só sobe com: docker compose --profile com-minio up -d
 
   worker:
     build: ./worker
@@ -47,7 +64,7 @@ services:
       MONGO_DB: recifavela
       MONGO_COLLECTION: imagens
       INFLUX_URL: http://influxdb:8086
-      INFLUX_TOKEN: recifavela-token-dev
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-troque-este-token}
       INFLUX_ORG: recifavela
       INFLUX_BUCKET: plasticos
       SOURCE_MODE: batch        # batch | camera
@@ -56,7 +73,7 @@ services:
       # CAMERA_DEVICE: "0"      # descomente ao usar câmera (índice ou rtsp://)
       # CAMERA_CLASS: Plastico  # classe atribuída aos frames da câmera
     volumes:
-      - ./dataset:/app/dataset:ro
+      - ../dataset:/app/dataset:ro
       # - /dev/video0:/dev/video0  # descomente para câmera USB
     # devices:
     #   - /dev/video0:/dev/video0
@@ -64,3 +81,4 @@ services:
 volumes:
   mongo_data:
   influx_data:
+  minio_data:

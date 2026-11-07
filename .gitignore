@@ -48,6 +48,20 @@ Thumbs.db
 md.md
 *.log
 
-relatorio/node_modules/
+docs/relatorio/node_modules/
 bash.exe.stackdump
 *.stackdump
+
+# Build do executável
+build/
+dist/
+.build-venv/
+*.spec.bak
+.env
+
+# Resultados das análises
+resultados_*/
+
+# Modelo exportado (vai no release, não no git)
+modelos/*.onnx
+!modelos/classes.json

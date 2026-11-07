@@ -1,0 +1,6 @@
+# Dependências do programa de análise (o que vai dentro do executável)
+numpy>=1.24
+Pillow>=10.0
+opencv-python-headless>=4.8
+onnxruntime>=1.17
+python-dotenv>=1.0
