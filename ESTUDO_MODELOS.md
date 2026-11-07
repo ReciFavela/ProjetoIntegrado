@@ -4,28 +4,65 @@ Comparativo real entre três abordagens de classificação treinadas no mesmo
 lote de 544 fotos — o que cada uma calcula, por que a rede venceu, e onde
 ela ainda erra.
 
-| Amostras | Classes | Teste (20%) | Melhor F1-macro |
-|---|---|---|---|
-| 544 | 3 | 109 | **0.949** |
+| Fotos | Objetos (estimados) | Classes | Teste | Melhor F1-macro |
+|---|---|---|---|---|
+| 544 | ~184 | 3 | 109 fotos, objetos fora do treino | **0.910** |
+
+> **Divisão por objeto.** Cada objeto do dataset foi fotografado várias vezes,
+> em ângulos diferentes. Os números desta ficha vêm de uma divisão em que
+> todas as fotos de um mesmo objeto ficam no mesmo conjunto (treino, validação
+> ou teste) — ver a seção 2. Na divisão aleatória por foto usada antes nos
+> notebooks, os resultados saíam inflados (CNN 0.957, SVM 0.709, RF 0.663).
 
 ---
 
 ## 1. Os três modelos, lado a lado
 
-Mesmas 544 fotos, mesmo split treino/teste (80/20, seed fixa) — a única
-variável é como cada modelo "olha" pra imagem.
+Mesmas fotos, mesma divisão por objeto — a única variável é como cada modelo
+"olha" pra imagem.
 
-| Modelo | Onde roda | F1-macro | Como decide |
-|---|---|---|---|
-| Random Forest | Parte 2 | 0.663 | 300 árvores de decisão votando sobre features manuais |
-| SVM (RBF) | Parte 2 | 0.709 | Fronteira curva sobre 6.206 números calculados à mão por foto |
-| **CNN — ResNet50** | **Parte 3** | **0.949** | Vê a imagem crua (pixels), aprende suas próprias features |
+| Modelo | Onde roda | F1-macro | Acurácia | Como decide |
+|---|---|---|---|---|
+| Random Forest | Parte 2 | 0.603 | 0.62 | 300 árvores de decisão votando sobre features manuais |
+| SVM (RBF) | Parte 2 | 0.651 | 0.66 | Fronteira curva sobre 6.206 números calculados à mão por foto |
+| **CNN — ResNet50** | **Parte 3** | **0.910** | **0.91** | Vê a imagem crua (pixels), aprende suas próprias features |
 
 ![Comparação final entre os modelos](modelos/comparacao_final.png)
 
 ---
 
-## 2. O caminho de uma foto até a etiqueta
+## 2. Por que dividir por objeto
+
+O dataset tem várias fotos do mesmo objeto (a mesma garrafa, de frente e de
+lado). Numa divisão aleatória por foto, uma foto do objeto vai pro treino e
+outra pro teste — e o modelo acerta o teste porque **lembra o objeto**, não
+porque reconhece o tipo de plástico. Na esteira, todo objeto é novo, então
+esse acerto não se repete.
+
+Sinal de que isso acontecia: só com features genéricas da ImageNet, sem
+treino nenhum, buscar a foto mais parecida no treino já acertava a classe de
+**92,7%** das fotos de teste. Vários pares eram visivelmente o mesmo objeto.
+
+Como as fotos não têm identificação de objeto, os grupos são estimados
+(`scripts/treinar_cnn_grupos.py`):
+
+- **Semelhança visual:** embeddings da ResNet50 (ImageNet), clustering
+  aglomerativo por classe (cosseno, average, limiar 0.30).
+- **Numeração do arquivo:** fotos da mesma classe com número até ±2 de
+  distância (`Plastic_250`, `Plastic_251`) e também parecidas (cosseno ≥ 0.75)
+  entram no mesmo grupo — costumam ser o mesmo objeto fotografado em sequência.
+
+Resultado: ~184 objetos (HDPE 42, PET 49, PP 93). Agrupar demais é seguro —
+só deixa o teste mais difícil; agrupar de menos é que vazaria.
+
+Divisão (estratificada por classe, `StratifiedGroupKFold`, seed 42):
+treino 372 fotos, validação 63, teste 109. A melhor época é escolhida pela
+validação; o teste só é usado no final. A divisão fica salva em
+`dados_processados/grupos.csv`.
+
+---
+
+## 3. O caminho de uma foto até a etiqueta
 
 ```
 entrada: foto 224x224, RGB
@@ -46,10 +83,10 @@ quais padrões de pixel importam.
 
 ---
 
-## 3. SVM e Random Forest: decidir com regras sobre números prontos
+## 4. SVM e Random Forest: decidir com regras sobre números prontos
 
-Antes de qualquer modelo clássico ver a foto, o notebook da Parte 2 calcula
-três blocos de números pra cada imagem — **6.206 números por foto**:
+Antes de qualquer modelo clássico ver a foto, são calculados três blocos de
+números pra cada imagem — **6.206 números por foto**:
 
 - **HOG** (Histogram of Oriented Gradients) — mede a direção das bordas em
   blocos da imagem, capturando forma e contorno.
@@ -59,35 +96,36 @@ três blocos de números pra cada imagem — **6.206 números por foto**:
   relevante porque PET costuma ser mais transparente, PP mais opaco.
 
 **SVM (Support Vector Machine)** pega esses 6.206 números e procura a
-fronteira que separa melhor as três classes no espaço de features — como
-traçar linhas de corte entre grupos de pontos. Com kernel RBF, essa
-fronteira pode ser curva, não só uma reta. O treino testou 12 combinações
-de parâmetros (`C`, `gamma`) via busca em grade, escolhendo
-`C=1, gamma=scale`.
+fronteira que separa melhor as três classes no espaço de features. Com kernel
+RBF, essa fronteira pode ser curva. A busca em grade (12 combinações de `C` e
+`gamma`, validação cruzada por grupo) escolheu `C=10, gamma=scale`.
 
-**Random Forest** faz algo diferente: monta 100–300 árvores de decisão,
-cada uma treinada numa amostra ligeiramente diferente dos dados, fazendo
-perguntas do tipo "o valor da feature #482 é maior que X?". A classe final
-é a mais votada entre todas as árvores.
+**Random Forest** monta várias árvores de decisão, cada uma treinada numa
+amostra ligeiramente diferente dos dados, fazendo perguntas do tipo "o valor
+da feature #482 é maior que X?". A classe final é a mais votada. Melhor
+configuração: 300 árvores, profundidade máxima 10, `min_samples_leaf=2`.
+
+Avaliação: `scripts/avaliar_classicos_grupos.py`.
 
 ### Desempenho por classe — SVM (RBF)
 
 | Classe | Precisão | Recall | F1 | Fotos no teste |
 |---|---|---|---|---|
-| HDPE | 0.60 | 0.56 | 0.58 | 27 |
-| PET | 0.84 | 0.82 | 0.83 | 39 |
-| PP | 0.70 | 0.74 | 0.72 | 43 |
-| **Acurácia geral** | | | **0.72** | 109 |
+| HDPE | 0.62 | 0.48 | 0.54 | 27 |
+| PET | 0.96 | 0.62 | 0.76 | 40 |
+| PP | 0.55 | 0.81 | 0.65 | 42 |
+| **Acurácia geral** | | | **0.66** | 109 |
 
-O SVM confunde HDPE com as outras classes quase 1 em cada 2 vezes
-(recall 0.56). Faz sentido: HOG/LBP/cor descrevem textura e contorno geral,
-mas HDPE, PET e PP fisicamente compartilham muita coisa — plástico opaco ou
-translúcido em formatos parecidos de embalagem — e são pistas que uma regra
-fixa, escrita antes de ver os dados, nem sempre capta.
+O SVM erra mais da metade das fotos de HDPE (recall 0.48) e joga muita coisa
+em PP (precisão 0.55). HOG/LBP/cor descrevem textura e contorno geral, mas
+HDPE, PET e PP compartilham muita coisa — plástico opaco ou translúcido em
+formatos parecidos — e uma regra fixa, escrita antes de ver os dados, nem
+sempre capta a diferença. Com objetos novos no teste, essa limitação aparece
+mais do que na divisão por foto.
 
 ---
 
-## 4. CNN + Transfer Learning: aprender a própria pergunta
+## 5. CNN + Transfer Learning: aprender a própria pergunta
 
 Uma **CNN** (rede neural convolucional) não recebe HOG nem LBP prontos. Ela
 recebe a imagem em pixels e aplica, camada por camada, pequenos filtros que
@@ -103,22 +141,21 @@ A versão usada aqui já vem pré-treinada na ImageNet — 1,2 milhão de fotos 
 mil categorias genéricas (carros, animais, objetos do dia a dia).
 
 > **O que é "transfer learning" aqui:** em vez de treinar as 50 camadas do
-> zero — o que exigiria muito mais que 544 fotos — o notebook **congela**
+> zero — o que exigiria muito mais que 544 fotos — o modelo **congela**
 > as 3 primeiras (que já sabem reconhecer bordas e texturas genéricas, útil
 > pra qualquer foto) e treina de verdade só a última camada convolucional
 > (`layer4`) mais uma cabeça nova de classificação
 > (`Linear -> ReLU -> Dropout -> Linear`) ajustada pras 3 classes de plástico.
 
-### Treino: perda e métricas de validação, época a época
+### Treino: acurácia de treino e de validação, época a época
 
-![Histórico de treino da CNN](modelos/training_history.png)
+![Curva de treino da CNN](relatorio/fig/real_curva.png)
 
-A perda cai rápido nas primeiras 3 épocas e depois oscila baixo — sinal de
-que o modelo já capturou o essencial logo no início, graças ao conhecimento
-prévio da ImageNet. O melhor checkpoint (usado pra avaliação final) ficou
-salvo na **época 3**, quando a acurácia de validação bateu 94,5% — as épocas
-seguintes treinam mas não superam esse pico, então o notebook guarda sempre
-o melhor e descarta o resto.
+A acurácia de treino passa de 90% já na época 2 e chega perto de 100%; a de
+validação, medida em objetos fora do treino, oscila entre 0.81 e 0.95. A
+distância entre as duas mostra que o modelo memoriza o treino com facilidade —
+esperado com tão poucos objetos. O checkpoint salvo é o da **época 3**, com a
+melhor validação (95,2%); as épocas seguintes não superam esse pico.
 
 ### Desempenho por classe — CNN ResNet50
 
@@ -126,50 +163,61 @@ Mesmas 109 fotos de teste da tabela do SVM, pra comparação direta.
 
 | Classe | Precisão | Recall | F1 | Fotos no teste |
 |---|---|---|---|---|
-| HDPE | **0.96** | **1.00** | **0.98** | 26 |
-| PET | **0.93** | **0.95** | **0.94** | 40 |
-| PP | **0.95** | **0.91** | **0.93** | 43 |
-| **Acurácia geral** | | | **0.94** | 109 |
+| HDPE | **0.93** | **0.93** | **0.93** | 27 |
+| PET | **0.88** | **0.93** | **0.90** | 40 |
+| PP | **0.93** | **0.88** | **0.90** | 42 |
+| **Acurácia geral** | | | **0.91** | 109 |
 
-A virada mais nítida é o HDPE: recall subiu de `0.56` (SVM) pra `1.00`
-(CNN) — nenhuma foto de HDPE foi classificada errado. A rede aprendeu,
-sozinha, sinais visuais mais confiáveis do que os três descritores manuais
-escolhidos de antemão.
+![Matriz de confusão da CNN](relatorio/fig/real_matriz.png)
+
+A virada mais nítida é o HDPE: recall subiu de `0.48` (SVM) pra `0.93`
+(CNN). Os erros que sobram se espalham entre as três classes, e PET e PP
+formam o par mais confundido (6 das 10 fotos erradas).
 
 ---
 
-## 5. F1 por classe, os dois modelos frente a frente
+## 6. F1 por classe, os dois modelos frente a frente
 
 | Classe | SVM (RBF) | CNN ResNet50 | Diferença |
 |---|---|---|---|
-| HDPE | 0.58 | 0.98 | **+0.40** |
-| PET | 0.83 | 0.94 | +0.11 |
-| PP | 0.72 | 0.93 | +0.21 |
+| HDPE | 0.54 | 0.93 | **+0.39** |
+| PET | 0.76 | 0.90 | +0.14 |
+| PP | 0.65 | 0.90 | +0.25 |
 
-Em toda classe a CNN ganha, mas o salto é desproporcional em HDPE —
-justamente a classe com menos fotos de treino (136, contra 196 de PET e 212
-de PP). Isso é o oposto do que normalmente se espera: menos dados deveria
-prejudicar mais o modelo mais complexo (a CNN tem ~24M parâmetros; SVM só
-ajusta um hiperplano). A explicação provável é o pré-treino na ImageNet — a
-CNN não parte do zero pra "aprender a ver", só precisa aprender a diferença
-específica entre os 3 tipos de plástico, o que exige muito menos exemplos
-do que aprender visão do início.
+Em toda classe a CNN ganha, e o salto é maior em HDPE — uma das classes com
+menos variedade (42 objetos, contra 49 de PET e 93 de PP). Menos dados
+deveria prejudicar mais o modelo mais complexo (a CNN tem ~24M parâmetros).
+A explicação provável é o pré-treino na ImageNet: a CNN não parte do zero pra
+"aprender a ver", só precisa aprender a diferença específica entre os 3 tipos
+de plástico, o que exige muito menos exemplos.
+
+### Limites deste resultado
+
+- **Teste pequeno:** 109 fotos de 35 objetos. Uma divisão diferente pode
+  mover o número alguns pontos para cima ou para baixo.
+- **Grupos estimados:** a identificação de objeto é automática; algum par do
+  mesmo objeto pode ter escapado.
+- **Fotos públicas:** a esteira tem iluminação, movimento e sujeira
+  diferentes. O número que vale para a operação vem do treino com imagens
+  reais da cooperativa.
 
 ---
 
-## 6. Glossário
+## 7. Glossário
 
 | Termo | Definição |
 |---|---|
 | **F1-macro** | Média do F1 (equilíbrio entre precisão e recall) calculada igual pra cada classe, sem dar peso extra pra classe com mais fotos. Se um modelo "chuta" sempre a classe mais comum, o F1-macro despenca mesmo que a acurácia pareça boa. |
 | **Precisão / Recall** | Precisão: das fotos que o modelo chamou de "PET", quantas eram PET de verdade. Recall: das fotos que eram PET de verdade, quantas o modelo pegou. |
+| **Vazamento (data leakage)** | Quando informação do teste aparece no treino — aqui, fotos do mesmo objeto nos dois lados. O modelo parece melhor do que é em dados novos. |
+| **Divisão por grupo** | Separar treino e teste por grupo (aqui, por objeto) em vez de por foto, para que nenhum grupo apareça dos dois lados. |
 | **HOG / LBP** | Fórmulas fixas que resumem uma foto em números — HOG (direção de bordas) e LBP (textura local). Escritas por uma pessoa antes do treino, não aprendidas. |
 | **CNN** | Rede neural convolucional: aplica filtros deslizantes sobre a imagem em camadas sucessivas, aprendendo suas próprias features durante o treino em vez de receber fórmulas prontas. |
 | **ResNet50** | CNN de 50 camadas com conexões residuais ("atalhos" que pulam camadas), permitindo treinar redes muito profundas sem perder o sinal de gradiente. Pré-treinada na ImageNet (1,2M fotos, 1.000 categorias). |
 | **Transfer learning** | Reaproveitar uma rede já treinada em outra tarefa (aqui, reconhecer objetos genéricos) e ajustar só a parte final pra uma tarefa nova e específica — exige muito menos dados e tempo do que treinar do zero. |
 | **Fine-tuning** | A parte do transfer learning em que algumas camadas voltam a ser treináveis (aqui, a `layer4` da ResNet50 + a cabeça de classificação nova), em vez de usar a rede pré-treinada 100% congelada. |
-| **Época (epoch)** | Uma passada completa por todas as fotos de treino. Este treino rodou 20 épocas; o melhor checkpoint foi salvo na época 3. |
+| **Época (epoch)** | Uma passada completa por todas as fotos de treino. Este treino rodou 20 épocas; o melhor checkpoint (pela validação) foi o da época 3. |
 
 ---
 
-*Recifavela × IMT — classificação de resíduos plásticos · 544 fotos · split 80/20 · seed 42*
+*Recifavela × IMT — classificação de resíduos plásticos · 544 fotos · ~184 objetos · divisão por objeto · seed 42*

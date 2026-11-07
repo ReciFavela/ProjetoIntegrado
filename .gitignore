@@ -47,3 +47,7 @@ Thumbs.db
 # Arquivos temporários/outros
 md.md
 *.log
+
+relatorio/node_modules/
+bash.exe.stackdump
+*.stackdump

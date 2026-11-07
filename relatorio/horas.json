@@ -1,0 +1,212 @@
+{
+ "sessoes": [
+  [
+   "17h00",
+   "17h30",
+   "Reunião"
+  ],
+  [
+   "10h00",
+   "12h52",
+   "Desenvolvimento do modelo"
+  ],
+  [
+   "12h52",
+   "19h00",
+   "Treino do modelo"
+  ],
+  [
+   "13h52",
+   "19h33",
+   "Treino do modelo"
+  ],
+  [
+   "18h40",
+   "19h40",
+   "Desenvolvimento do modelo"
+  ],
+  [
+   "15h00",
+   "00h00",
+   "Desenvolvimento do modelo"
+  ],
+  [
+   "00h00",
+   "01h48",
+   "Desenvolvimento do modelo"
+  ],
+  [
+   "16h00",
+   "16h25",
+   "Reunião"
+  ],
+  [
+   "14h34",
+   "16h25",
+   "Visita à ReciFavela"
+  ],
+  [
+   "12h13",
+   "13h23",
+   "Documentação"
+  ],
+  [
+   "16h08",
+   "17h36",
+   "Documentação"
+  ],
+  [
+   "16h35",
+   "16h50",
+   "Documentação"
+  ],
+  [
+   "18h30",
+   "19h00",
+   "Documentação"
+  ],
+  [
+   "10h44",
+   "11h38",
+   "Documentação"
+  ],
+  [
+   "15h37",
+   "17h04",
+   "Documentação"
+  ],
+  [
+   "20h46",
+   "21h02",
+   "Documentação"
+  ],
+  [
+   "09h16",
+   "10h00",
+   "Documentação"
+  ],
+  [
+   "16h30",
+   "17h00",
+   "Reunião"
+  ],
+  [
+   "19h23",
+   "20h27",
+   "Documentação"
+  ],
+  [
+   "10h31",
+   "11h24",
+   "Documentação"
+  ],
+  [
+   "18h11",
+   "18h29",
+   "Documentação"
+  ],
+  [
+   "16h30",
+   "17h00",
+   "Reunião"
+  ],
+  [
+   "13h49",
+   "15h41",
+   "Documentação"
+  ],
+  [
+   "19h31",
+   "21h04",
+   "Configuração do cluster"
+  ],
+  [
+   "18h58",
+   "20h48",
+   "Configuração do cluster"
+  ],
+  [
+   "20h03",
+   "20h50",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "14h59",
+   "15h36",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "16h50",
+   "16h54",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "18h19",
+   "19h16",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "09h48",
+   "10h40",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "16h57",
+   "18h02",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "18h12",
+   "19h43",
+   "Tratamento de classificação de imagens"
+  ],
+  [
+   "17h10",
+   "19h01",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "20h00",
+   "20h32",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "20h32",
+   "21h05",
+   "Tratamento de classificação de imagens"
+  ],
+  [
+   "09h34",
+   "10h55",
+   "Tratamento de classificação de imagens"
+  ],
+  [
+   "18h24",
+   "19h45",
+   "Tratamento de classificação de imagens"
+  ],
+  [
+   "16h04",
+   "17h05",
+   "Tratamento de classificação de imagens"
+  ],
+  [
+   "19h54",
+   "20h38",
+   "Pesquisa e teste para melhorar o modelo"
+  ],
+  [
+   "14h57",
+   "16h14",
+   "Tratamento de classificação de imagens"
+  ]
+ ],
+ "totais_declarados_min": {
+  "Visita à ReciFavela": 240
+ },
+ "total_equipe_min": 5220,
+ "minimos_min": {
+  "Reunião": 360
+ },
+ "compensar_de": "Desenvolvimento do modelo"
+}

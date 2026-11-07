@@ -11,6 +11,7 @@ Projeto de visao computacional para classificacao de tipos de plastico (PET, HDP
 | 1 | `parte1_exploracao_preprocessamento.ipynb` | Le `dataset/{PET,HDPE,PP}/`, redimensiona (224x224) e normaliza as imagens. Gera `dados_processados/{X.npy,y.npy,inventario.csv}` |
 | 2 | `parte2_treinamento_modelos_classicos.ipynb` | Extrai features manuais (HOG, LBP, histograma de cor) e treina SVM vs Random Forest |
 | 3 | `parte3_cnn_transfer_learning.ipynb` | Fine-tuning de ResNet50 (transfer learning) direto nas imagens — melhor resultado do projeto |
+| 3b | `scripts/treinar_cnn_grupos.py`, `scripts/avaliar_classicos_grupos.py` | Mesmos modelos com divisao por objeto (sem vazamento) — resultados validos |
 | 4 | `yolo/` (scripts, sem notebook) | Deteccao com bounding box via YOLOv8 (localiza o objeto no frame, nao so classifica) |
 | 5 | `worker/` + `docker-compose.yml` | Ingestao das imagens processadas em MongoDB + InfluxDB |
 
@@ -124,14 +125,20 @@ recifavela-plasticos/
 │   └── PP/
 ├── modelos/                                   <- Modelos treinados — vazio no clone
 │   ├── classificador_classico.pkl
-│   ├── cnn_plastic.pth
+│   ├── cnn_plastic.pth                         <- CNN da Parte 3 (divisao por foto)
+│   ├── cnn_plastic_grupos.pth                  <- CNN da Parte 3b (divisao por objeto)
 │   ├── cnn_config.json
+│   ├── cnn_grupos_resultado.json
+│   ├── classicos_grupos_resultado.json
+│   ├── comparacao_final.png
 │   └── training_history.png
 ├── yolo/                                      <- Deteccao YOLOv8, ver Parte 4
 │   ├── data.yaml
 │   ├── README.md
 │   └── dataset/images|labels/train|val/       <- vazio no clone, gerado pelo passo 1 da Parte 4
 ├── scripts/
+│   ├── treinar_cnn_grupos.py                   <- Parte 3b: grupos por objeto + treino da CNN
+│   ├── avaliar_classicos_grupos.py             <- Parte 3b: SVM e RF no mesmo split
 │   ├── yolo_prepare_dataset.py                 <- Gera yolo/dataset/ a partir de dataset/
 │   ├── yolo_train.py
 │   └── yolo_infer.py
@@ -243,6 +250,32 @@ Ao final:
 
 - Imprime metricas (acuracia, F1-macro, classification report) e matriz de confusao
 - Salva `modelos/cnn_plastic.pth`, `modelos/cnn_config.json` e `modelos/training_history.png`
+
+> **Atencao — vazamento na divisao aleatoria.** O notebook divide treino/teste
+> por foto, mas o dataset tem varias fotos do mesmo objeto. Fotos do mesmo
+> objeto caem nos dois lados e a acuracia sai inflada (0.954). O mesmo vale para
+> a Parte 2. Os resultados validos sao os da divisao por objeto, abaixo.
+
+---
+
+## Parte 3b — Divisao por objeto (sem vazamento)
+
+Agrupa as fotos por objeto (semelhanca visual + numeracao sequencial do arquivo),
+divide treino / validacao / teste por grupo e treina a mesma ResNet50 da Parte 3.
+A melhor epoca e escolhida pela validacao; o teste so e usado no final.
+
+```bash
+python scripts/treinar_cnn_grupos.py        # CNN: grupos + treino + avaliacao
+python scripts/avaliar_classicos_grupos.py  # SVM e RF no mesmo split (depois do anterior)
+```
+
+Saidas:
+
+- `dados_processados/grupos.csv` — caminho, classe, grupo (objeto) e conjunto de cada foto
+- `modelos/cnn_plastic_grupos.pth` — melhor checkpoint da CNN
+- `modelos/cnn_grupos_resultado.json` — historico por epoca + previsoes no teste
+- `modelos/classicos_grupos_resultado.json` — metricas do SVM e do RF
+- `modelos/comparacao_final.png` — comparativo dos tres modelos
 
 ---
 
@@ -450,21 +483,25 @@ docker compose down -v
 
 ## Resultados Finais — Comparativo entre Modelos
 
-Tres abordagens treinadas no mesmo lote de 544 fotos (PET/HDPE/PP), mesmo
-split treino/teste (80/20, seed 42):
+Tres abordagens treinadas no mesmo lote de 544 fotos (PET/HDPE/PP, ~184
+objetos), com divisao por objeto (Parte 3b): 109 fotos de teste, de 35 objetos
+que nao aparecem no treino.
 
 | Modelo | Onde | F1-macro | Acuracia |
 |---|---|---|---|
-| Random Forest | Parte 2 | 0.663 | 0.68 |
-| SVM (RBF) | Parte 2 | 0.709 | 0.72 |
-| **CNN — ResNet50** | **Parte 3** | **0.949** | **0.94** |
+| Random Forest | Parte 2 / 3b | 0.603 | 0.62 |
+| SVM (RBF) | Parte 2 / 3b | 0.651 | 0.66 |
+| **CNN — ResNet50** | **Parte 3 / 3b** | **0.910** | **0.91** |
+
+Na divisao aleatoria por foto dos notebooks, os mesmos modelos davam 0.663,
+0.709 e 0.957 — inflados pelo vazamento entre fotos do mesmo objeto.
 
 ![Comparacao final entre os modelos](modelos/comparacao_final.png)
 
 A CNN (transfer learning com ResNet50 pre-treinada na ImageNet) supera os
-modelos classicos em toda classe, com o maior ganho justamente na classe
-com menos dados de treino (HDPE, 136 fotos) — o pre-treino compensa a
-escassez de exemplos.
+modelos classicos em toda classe, com o maior ganho em HDPE (F1 de 0.54 para
+0.93), uma das classes com menos variedade (42 objetos) — o pre-treino
+compensa a escassez de exemplos.
 
 Analise completa (o que e SVM/RF/CNN/ResNet50, como cada um funciona, por
 que a CNN venceu, glossario de termos): ver **[`ESTUDO_MODELOS.md`](ESTUDO_MODELOS.md)**.

@@ -1,0 +1,15 @@
+{
+ "total_min": 5220,
+ "registrado_min": 3542,
+ "n_sessoes": 40,
+ "por_atividade_min": {
+  "Desenvolvimento do modelo": 1110,
+  "Treino do modelo": 1020,
+  "Documentação": 930,
+  "Pesquisa e teste para melhorar o modelo": 660,
+  "Tratamento de classificação de imagens": 600,
+  "Reunião": 360,
+  "Configuração do cluster": 300,
+  "Visita à ReciFavela": 240
+ }
+}
