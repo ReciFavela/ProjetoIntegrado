@@ -25,23 +25,28 @@ except ImportError:  # pragma: no cover
     pass
 
 # --- Imagem / modelo --------------------------------------------------------
+# O modelo foi treinado com fotos de 224x224 pixels.
 TAMANHO_IMAGEM = 224
+# Média e desvio das cores usados no treino (padrão ImageNet). Precisam ser iguais aqui.
 MEDIA_IMAGENET = (0.485, 0.456, 0.406)
 DESVIO_IMAGENET = (0.229, 0.224, 0.225)
 CLASSES_PADRAO = ("HDPE", "PET", "PP")
+# Nomes dos arquivos do modelo (ficam na pasta "modelos").
 NOME_MODELO_ONNX = "classificador.onnx"
 NOME_CLASSES = "classes.json"
 
 # --- Análise de gravações ---------------------------------------------------
+# Tipos de arquivo aceitos.
 EXTENSOES_VIDEO = (".mp4", ".avi", ".mov", ".mkv", ".wmv", ".m4v")
 EXTENSOES_IMAGEM = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
-DIAS_PADRAO = 7
+DIAS_PADRAO = 7  # analisa os vídeos dos últimos N dias
 INTERVALO_SEGUNDOS_PADRAO = 2.0  # analisa 1 frame a cada N segundos de vídeo
 CONFIANCA_MINIMA_PADRAO = 0.60  # abaixo disso o frame vira "INDEFINIDO"
-TAMANHO_LOTE = 32
-CLASSE_INDEFINIDA = "INDEFINIDO"
+TAMANHO_LOTE = 32  # quantos frames o modelo classifica de uma vez
+CLASSE_INDEFINIDA = "INDEFINIDO"  # nome usado quando o modelo não tem certeza
 
 # --- Bancos (opcional, só para o worker em infra/) --------------------------
+# Endereços dos bancos de dados. O programa principal não usa.
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 MONGO_DB = os.getenv("MONGO_DB", "recifavela")
 INFLUX_URL = os.getenv("INFLUX_URL", "http://localhost:8086")
@@ -57,6 +62,7 @@ def localizar_modelo(pasta: Path | None = None) -> tuple[Path, Path]:
     """
     candidatas = [pasta] if pasta else []
     candidatas += [PASTA_APP / "modelos", PASTA_RECURSOS / "modelos"]
+    # Usa a primeira pasta que tiver o modelo.
     for c in candidatas:
         if c and (c / NOME_MODELO_ONNX).is_file():
             return c / NOME_MODELO_ONNX, c / NOME_CLASSES

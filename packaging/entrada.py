@@ -1,4 +1,8 @@
-"""Ponto de entrada do executável (PyInstaller)."""
+"""Ponto de entrada do executável (PyInstaller).
+
+O PyInstaller precisa de um arquivo .py "solto" para começar o .exe.
+Ele só chama a mesma função principal usada no terminal.
+"""
 import sys
 
 from recifavela.analisar import main

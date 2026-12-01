@@ -7,6 +7,8 @@ Uso (na raiz do repo, precisa de PyTorch):
 Gera: <saida>/classificador.onnx e <saida>/classes.json
 Depois confere se ONNX e PyTorch dão a mesma resposta (aborta se divergir).
 """
+# Por que ONNX? O programa final roda com ONNX Runtime, que é bem menor que o PyTorch.
+# Assim o .exe fica leve e roda em qualquer computador.
 import argparse
 import json
 import sys
@@ -18,7 +20,7 @@ import torch.nn as nn
 import torchvision.models as models
 
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ))  # permite importar o pacote recifavela
 from recifavela import config  # noqa: E402
 
 
@@ -31,26 +33,30 @@ def criar_modelo(n_classes: int) -> nn.Module:
 
 
 def main() -> None:
+    # Opções do terminal.
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", type=Path, default=RAIZ / "modelos" / "cnn_plastic_grupos.pth")
     ap.add_argument("--saida", type=Path, default=RAIZ / "modelos")
     ap.add_argument("--classes", nargs="+", default=list(config.CLASSES_PADRAO))
     args = ap.parse_args()
 
+    # Carrega o modelo treinado.
     modelo = criar_modelo(len(args.classes))
     modelo.load_state_dict(torch.load(args.checkpoint, map_location="cpu"))
-    modelo.eval()
+    modelo.eval()  # modo de uso (desliga partes que só servem no treino)
 
+    # Exporta para ONNX. "lote" variável: aceita qualquer quantidade de imagens de uma vez.
     args.saida.mkdir(parents=True, exist_ok=True)
     onnx_path = args.saida / config.NOME_MODELO_ONNX
     exemplo = torch.randn(1, 3, config.TAMANHO_IMAGEM, config.TAMANHO_IMAGEM)
     torch.onnx.export(modelo, exemplo, onnx_path, input_names=["imagem"], output_names=["logits"],
                       dynamic_axes={"imagem": {0: "lote"}, "logits": {0: "lote"}},
                       opset_version=17, dynamo=False)
+    # Salva os nomes das classes junto.
     (args.saida / config.NOME_CLASSES).write_text(
         json.dumps({"classes": args.classes}, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # conferência PyTorch x ONNX
+    # conferência PyTorch x ONNX: as duas versões precisam dar a mesma resposta
     import onnxruntime as ort
     x = torch.randn(4, 3, config.TAMANHO_IMAGEM, config.TAMANHO_IMAGEM)
     esperado = modelo(x).detach().numpy()

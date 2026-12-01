@@ -15,15 +15,17 @@ import yaml
 from sklearn.model_selection import train_test_split
 
 RAIZ = Path(__file__).resolve().parent.parent
-INVENTARIO = RAIZ / "dados_processados" / "inventario.csv"
+INVENTARIO = RAIZ / "dados_processados" / "inventario.csv"  # lista de fotos (gerada na Parte 1)
 YOLO_DIR = RAIZ / "yolo"
 DATASET_DIR = YOLO_DIR / "dataset"
 
 # caixa cobrindo quase todo o frame (rotulo fraco, ver docstring)
+# Formato YOLO: centro_x centro_y largura altura (de 0 a 1).
 BOX = "0.5 0.5 0.98 0.98"
 
 
 def limpar(pasta):
+    """Apaga os arquivos antigos da pasta (mantém o .gitkeep)."""
     for f in pasta.glob("*"):
         if f.name != ".gitkeep":
             f.unlink()
@@ -32,10 +34,12 @@ def limpar(pasta):
 def main():
     inventario = pd.read_csv(INVENTARIO)
 
+    # Nomes das classes na ordem do número do rótulo (0, 1, 2).
     nomes_classes = (
         inventario.drop_duplicates("label").sort_values("label")["classe"].tolist()
     )
 
+    # Separa 80% para treino e 20% para validação, mantendo a proporção de cada classe.
     treino, val = train_test_split(
         inventario, test_size=0.2, random_state=42, stratify=inventario["label"],
     )
@@ -47,15 +51,18 @@ def main():
         limpar(lbl_dir)
 
         for _, linha in df.iterrows():
+            # Copia a foto.
             origem = RAIZ / linha["caminho"]
             destino_img = img_dir / linha["arquivo"]
             shutil.copyfile(origem, destino_img)
 
+            # Cria o .txt do rótulo, com o mesmo nome da foto: "classe caixa".
             destino_lbl = lbl_dir / (Path(linha["arquivo"]).stem + ".txt")
             destino_lbl.write_text(f"{linha['label']} {BOX}\n")
 
         print(f"{split}: {len(df)} imagens")
 
+    # Cria o data.yaml, que diz ao YOLO onde estão as fotos e os nomes das classes.
     data_yaml = {
         "path": "yolo/dataset",
         "train": "images/train",
